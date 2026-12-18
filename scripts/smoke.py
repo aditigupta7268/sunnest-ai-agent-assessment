@@ -52,7 +52,7 @@ def verify(base):
         print("Live conversation and duplicate suppression passed")
 
 
-if __name__ == "__main__":
+def run_local(check):
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
         db.DB_PATH = str(Path(tmp) / "smoke.db")
         sock.bind(("127.0.0.1", 0))
@@ -61,8 +61,12 @@ if __name__ == "__main__":
         thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]})
         thread.start()
         try:
-            verify(f"http://127.0.0.1:{port}")
+            check(f"http://127.0.0.1:{port}")
         finally:
             server.should_exit = True
             thread.join()
             gc.collect()
+
+
+if __name__ == "__main__":
+    run_local(verify)

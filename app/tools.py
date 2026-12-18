@@ -91,6 +91,8 @@ def save_lead_details(phone, name=None, city=None, roof_ownership=None, monthly_
         if bill is not None:
             fields["monthly_bill"] = bill
             fields["system_kw"] = estimate_system(bill)["system_kw"]
+    if not fields and monthly_bill is None:
+        return {"saved": [], "status": db.get_lead(phone)["status"]}
     lead = db.update_lead(phone, evaluate=evaluate_lead, **fields)
     result = {"saved": list(fields), "status": lead["status"]}
     if monthly_bill is not None and "monthly_bill" not in fields:

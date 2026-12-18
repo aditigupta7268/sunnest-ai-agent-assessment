@@ -50,6 +50,33 @@ def execute(phone, call, text):
         return {"error": "invalid arguments or tool failure"}
 
 
+# Recognize evidence of a profile update, not a particular name or sentence order.
+PROFILE_CUES = re.compile(
+    r"\b(?:my name|my bill|my monthly|my city|my roof|i own|i rent|i live|i am|i'm|"
+    r"based in|roof owner|rented|tenant|correct(?:ion)?|actually|change my|update my|"
+    r"instead|make that|mera|meri|main|naam|mahine|ghar|chhat)\b"
+    r"|(?:मेरा|मेरी|मैं|नाम|बिल|छत|महीने|सुधार|હું|મારું|મારુ|મારી|નામ|બિલ|છત|મહિના|સુધારો)"
+    r"|\d[\d,.]*\s*(?:k\b|months?\b|rupees\b|mahine|महीने|મહિના)"
+    r"|(?:₹|rs\.?|inr|bill)\s*[:=]?\s*\d",
+    re.I,
+)
+
+
+def profile_turn(text, messages):
+    value = text.strip().casefold()
+    if value in tools.SERVICE_AREA or tools.parse_bill(value) is not None:
+        return True
+    if tools.within_six_months(value) is not None or value in {"own", "owned", "owner", "rent"}:
+        return True
+    if PROFILE_CUES.search(value):
+        return True
+    # A short answer such as a name can be meaningful only in conversation.
+    previous = messages[-2]
+    return (previous["role"] == "assistant" and "?" not in value
+            and any(previous["content"].endswith(q) for q in QUESTIONS.values())
+            and not re.search(r"discount|advisor|human|slot|warranty|subsidy", value))
+
+
 def respond(phone, user_text):
     db.add_message(phone, "user", user_text)
     messages = build_messages(phone)
@@ -58,6 +85,8 @@ def respond(phone, user_text):
     direct = re.fullmatch(r"\s*(?:book |confirm |reserve )?(s[0-9]+)[.! ]*", user_text, re.I)
     if direct:
         results["book_site_visit"] = tools.book_site_visit(phone, direct[1].upper())
+    elif profile_turn(user_text, messages):
+        return complete(phone, user_text, messages, extract=True)
     elif re.search(r"discount|cashback|% off", user_text, re.I):
         results["policy"] = "discount"
     elif re.fullmatch(r"(?i)[\w\s]*(?:available slots|visit slots|slots are available)[?.! ]*", user_text):
@@ -69,15 +98,18 @@ def respond(phone, user_text):
     return reply
 
 
-def complete(phone, user_text, messages):
+def complete(phone, user_text, messages, extract=False):
     results = {}
-    # A multi-detail introduction must be saved before estimates or slot queries.
-    introduction = (
-        re.search(r"\b(?:my name is|i am|i'm|my roof|i own)\b", user_text, re.I)
-        and re.search(r"\b(?:bill|months?|installing)\b", user_text, re.I)
-    )
+    if extract:
+        messages[0]["content"] += (
+            "\nExtract every profile field explicitly supplied or corrected in the LAST message. "
+            "Use history to understand short answers only. Omit unchanged fields. "
+            "For a correction use the new value only. Normalize cities to English spelling, "
+            "timeline to N months and roof to own or rented. Never infer ownership from location. "
+            "If there is no personal information, return empty arguments."
+        )
     for turn in range(5):
-        save_first = introduction and turn == 0
+        save_first = extract and turn == 0
         schemas = [t for t in tools.TOOL_SCHEMAS
                    if not save_first or t["function"]["name"] == "save_lead_details"]
         resp = client.chat.completions.create(
@@ -94,7 +126,8 @@ def complete(phone, user_text, messages):
             result = execute(phone, call, user_text)
             results[call.function.name] = result
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
-        if (results.get("book_site_visit", {}).get("ok")
+        if ((save_first and results.get("save_lead_details", {}).get("saved"))
+                or results.get("book_site_visit", {}).get("ok")
                 or results.get("save_lead_details", {}).get("status") == "qualified"
                 or "get_available_slots" in results):
             reply = render(phone, user_text, "", results)
