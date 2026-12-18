@@ -74,7 +74,7 @@ footer{margin:20px 0}
 const el = id => document.getElementById(id);
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
-let session = 0, phone = '', muted = true, busy = false, recognition, timer, playback;
+let session = 0, phone = '', muted = true, busy = false, recognition, timer, playback, audioTimer;
 function state(label) {
   el('state').textContent = label;
   el('state').className = phone ? 'live' : '';
@@ -112,7 +112,11 @@ function listen() {
     mic.lang = el('lang').value;
     mic.interimResults = true;
     mic.continuous = false;
-    mic.onstart = () => { if (mic === recognition) state('Listening'); };
+    mic.onstart = () => {
+      if (mic !== recognition) return;
+      clearTimeout(timer);
+      state('Listening');
+    };
     mic.onresult = event => {
       if (mic !== recognition) return;
       const result = event.results[event.resultIndex];
@@ -129,10 +133,14 @@ function listen() {
     };
     mic.onend = () => {
       if (mic !== recognition) return;
+      clearTimeout(timer);
       recognition = null;
       timer = setTimeout(listen, 500);
     };
     state('Connecting');
+    timer = setTimeout(() => {
+      if (mic === recognition) fallback('Microphone did not start. Check permissions and retry.');
+    }, 15000);
     mic.start();
   } catch { fallback('Speech recognition unavailable.'); }
 }
@@ -154,6 +162,7 @@ function begin(audio) {
 }
 function ready(id) {
   if (id !== session) return;
+  clearTimeout(audioTimer);
   busy = false;
   playback = null;
   state(muted ? 'Text mode' : 'Ready');
@@ -173,6 +182,11 @@ function speak(reply,id) {
     ready(id);
   };
   state('Speaking');
+  audioTimer = setTimeout(() => {
+    if (playback !== utterance) return;
+    synth.cancel();
+    utterance.onerror();
+  }, 90000);
   try { synth.speak(utterance); } catch { utterance.onerror(); }
 }
 function spokenSlot(words) {
@@ -213,6 +227,7 @@ el('end').onclick = () => {
   muted = true;
   stopMic();
   playback = null;
+  clearTimeout(audioTimer);
   if (synth) synth.cancel();
   el('notice').textContent = el('text').value = '';
   state('Disconnected');
