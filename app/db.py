@@ -124,9 +124,10 @@ def add_message(phone, role, content):
         )
 
 
-def get_history(phone):
+def get_history(phone, limit=None):
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT role, content FROM messages WHERE phone = ? ORDER BY id", (phone,)
+            "SELECT role, content FROM messages WHERE phone=? ORDER BY id DESC LIMIT ?",
+            (phone, -1 if limit is None else limit),
         ).fetchall()
-        return [{"role": r["role"], "content": r["content"]} for r in rows]
+        return [dict(r) for r in reversed(rows)]
