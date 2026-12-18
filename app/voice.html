@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SunNest Solar | Voice consultation</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5ef;color:#143e37;font:16px/1.5 "Segoe UI",sans-serif}
+main{max-width:1030px;margin:auto;padding:4vh 24px}
+header,.row,form,.bar{display:flex;align-items:center;gap:12px}
+header,.bar{justify-content:space-between}
+header{margin-bottom:4vh}
+strong{font-size:20px;letter-spacing:-.5px}
+small,label,#state{font-size:14px}
+small{color:#536d66}
+label{display:block;font-weight:600;margin:16px 0 6px}
+section{display:grid;grid-template-columns:41% 59%;border-radius:24px;overflow:hidden;background:white;box-shadow:0 12px 44px #1738300c}
+aside,article{padding:clamp(20px,3vw,36px);min-width:0}
+aside{background:#123f37;color:white}
+aside p{color:#d3e1da;margin:0}
+h1{font:normal 36px/1.12 Georgia,serif;margin:0 0 12px}
+h2{margin:0;font-size:19px}
+button,select,input{font:inherit;border-radius:11px;padding:12px;border:1px solid #c6d4ce;min-width:0}
+input,select{width:100%;background:white;color:#143e37}
+button{background:#155649;color:white;font-weight:600;cursor:pointer;white-space:nowrap;border-color:transparent}
+button:hover:enabled{filter:brightness(1.1)}
+button:disabled{opacity:.52;cursor:default}
+:focus-visible{outline:3px solid #eea130;outline-offset:2px}
+.row{margin-top:18px}
+.row button{flex:1}
+#start{background:#ffcc60;color:#193e35}
+#end,#mute{border:1px solid #8baba3;background:transparent}
+#mute{margin-top:10px;width:100%}
+#state{background:#edf3ef;border-radius:30px;padding:5px 11px}
+#state.live{background:#fff0c8}
+article{display:flex;flex-direction:column;gap:14px}
+#log{flex:1 1 300px;min-height:200px;overflow:auto;padding-right:5px}
+#log p{max-width:90%;border-radius:14px 14px 14px 2px;background:#eef4f0;padding:12px 16px;overflow-wrap:anywhere;margin:6px 0 16px;white-space:pre-wrap}
+#log .you{background:#fff1cf;margin-left:auto;border-radius:14px 14px 2px}
+#log b{display:block;font-size:13px;margin-bottom:3px}
+#notice{color:#924022;font-size:14px}
+#notice:empty{display:none}
+footer{margin:20px 0}
+@media(max-width:740px){main{padding:14px}section{display:block}header{margin:6px 0 16px}h1{font-size:29px}article{min-height:390px}.bar{flex-wrap:wrap}header small{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="row" style="margin:0"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40"><circle cx="20" cy="18" r="14" fill="#f6ad32"/><path d="M2 25L20 14L38 25M7 30H33M12 36H28" stroke="#155649" stroke-width="4" fill="none" stroke-linecap="round"/></svg><strong>SunNest Solar</strong></div><small>Rooftop solar in Gujarat</small></header>
+<section>
+<aside>
+<h1>Talk to Sunny</h1>
+<p>Estimate your solar system or arrange a free site visit.</p>
+<label for="phone">WhatsApp number (+91)</label>
+<input id="phone" type="tel" autocomplete="off" placeholder="10-digit demo number">
+<label for="lang">Speech recognition</label>
+<select id="lang"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi / Hinglish</option></select>
+<div class="row"><button id="start">Start Call</button><button id="end" disabled>End Call</button></div>
+<button id="mute" disabled>Mute microphone</button>
+</aside>
+<article>
+<div class="bar"><h2>Conversation</h2><span id="state" role="status">Disconnected</span></div>
+<div id="log" role="log" aria-label="Call transcript"></div>
+<small id="preview"></small>
+<div id="notice" role="alert"></div>
+<form id="form"><input id="text" aria-label="Type a message" placeholder="Type a message instead" maxlength="2000" required><button id="send">Send</button></form>
+<small>Replies are in English. To reserve a visit, say “Book S one” or type the slot ID.</small>
+</article>
+</section>
+<footer><small>Demo only. Use a synthetic number and details. The API exposes saved transcripts. Your browser may send audio to its speech provider. Use the same number to continue a text conversation.</small></footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+let session = 0, phone = '', muted = true, busy = false, recognition, timer, playback;
+function state(label) {
+  el('state').textContent = label;
+  el('state').className = phone ? 'live' : '';
+  el('phone').disabled = el('lang').disabled = el('start').disabled = Boolean(phone);
+  el('end').disabled = !phone;
+  el('mute').disabled = !phone || !Recognition;
+  el('mute').textContent = muted && phone ? 'Enable microphone' : 'Mute microphone';
+  el('send').disabled = busy;
+}
+function line(who, text) {
+  const p = document.createElement('p'), b = document.createElement('b');
+  b.textContent = who;
+  if (who === 'You') p.className = 'you';
+  p.append(b, document.createTextNode(text));
+  el('log').append(p);
+  el('log').scrollTop = el('log').scrollHeight;
+}
+function stopMic() {
+  clearTimeout(timer);
+  const old = recognition;
+  recognition = null;
+  if (old) old.abort();
+  el('preview').textContent = '';
+}
+function fallback(message) {
+  stopMic();
+  muted = true;
+  el('notice').textContent = message + ' You can type below.';
+  state('Text mode');
+}
+function listen() {
+  if (!phone || muted || busy || recognition) return;
+  try {
+    const mic = recognition = new Recognition();
+    mic.lang = el('lang').value;
+    mic.interimResults = true;
+    mic.continuous = false;
+    mic.onstart = () => { if (mic === recognition) state('Listening'); };
+    mic.onresult = event => {
+      if (mic !== recognition) return;
+      const result = event.results[event.resultIndex];
+      const words = result[0].transcript.trim();
+      el('preview').textContent = words;
+      if (result.isFinal && words) send(words);
+    };
+    mic.onerror = event => {
+      if (mic !== recognition) return;
+      const reasons = {'not-allowed':'Allow microphone access in site settings.',
+        'audio-capture':'No microphone available.', network:'Speech service unavailable.',
+        'no-speech':'No speech detected. Enable the microphone to retry.'};
+      fallback(reasons[event.error] || 'Recognition stopped. Enable the microphone to retry.');
+    };
+    mic.onend = () => {
+      if (mic !== recognition) return;
+      recognition = null;
+      timer = setTimeout(listen, 500);
+    };
+    state('Connecting');
+    mic.start();
+  } catch { fallback('Speech recognition unavailable.'); }
+}
+function begin(audio) {
+  const number = el('phone').value.replace(/[\s()-]/g,'').match(/^(?:(?:\+?91|0091|0))?([0-9]{10})$/);
+  if (!number) {
+    el('notice').textContent = 'Enter a ten-digit Indian demo number.';
+    el('phone').focus();
+    return false;
+  }
+  session++;
+  phone = '+91' + number[1];
+  muted = !audio || !Recognition;
+  el('log').replaceChildren();
+  el('notice').textContent = audio && !Recognition ? 'Speech recognition unavailable. Type below.' : '';
+  state(muted ? 'Text mode' : 'Connecting');
+  if (!muted) listen();
+  return true;
+}
+function ready(id) {
+  if (id !== session) return;
+  busy = false;
+  playback = null;
+  state(muted ? 'Text mode' : 'Ready');
+  if (!muted) timer = setTimeout(listen, 450);
+}
+function speak(reply,id) {
+  if (!synth || !window.SpeechSynthesisUtterance) {
+    el('notice').textContent = 'Audio unavailable. Read the reply above.';
+    return ready(id);
+  }
+  const utterance = playback = new SpeechSynthesisUtterance(reply);
+  utterance.lang = 'en-IN';
+  utterance.onend = () => { if (playback === utterance) ready(id); };
+  utterance.onerror = () => {
+    if (playback !== utterance) return;
+    el('notice').textContent = 'Playback unavailable. Read the reply above.';
+    ready(id);
+  };
+  state('Speaking');
+  try { synth.speak(utterance); } catch { utterance.onerror(); }
+}
+function spokenSlot(words) {
+  const m = words.match(/^(?:(?:book|reserve|confirm)\s+)?(?:slot\s+)?(?:s|ess)[ -]*(one|two|three|four|five|six|\d+)[.!]?$/i);
+  if (!m) return words;
+  const digits = ['','one','two','three','four','five','six'];
+  return 'S' + (isNaN(Number(m[1])) ? digits.indexOf(m[1].toLowerCase()) : m[1]);
+}
+async function send(words) {
+  if (!words || busy || (!phone && !begin(false))) return;
+  const id = session;
+  busy = true;
+  stopMic();
+  state('Processing');
+  line('You',words);
+  const body = {message_id:'voice.' + crypto.randomUUID(), from:phone,
+    text:spokenSlot(words),timestamp:new Date().toISOString()};
+  try {
+    const res = await fetch('/webhook/message',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:AbortSignal.timeout?.(120000)});
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if (id !== session) return;
+    if (!data.reply) return ready(id);
+    line('Sunny',data.reply);
+    speak(data.reply,id);
+  } catch {
+    if (id !== session) return;
+    busy = false;
+    fallback('No reply received. Check your connection and verify any booking before retrying.');
+  }
+}
+el('start').onclick = () => begin(true);
+el('end').onclick = () => {
+  session++;
+  phone = '';
+  busy = false;
+  muted = true;
+  stopMic();
+  playback = null;
+  if (synth) synth.cancel();
+  el('notice').textContent = el('text').value = '';
+  state('Disconnected');
+};
+el('mute').onclick = () => {
+  muted = !muted;
+  stopMic();
+  el('notice').textContent = '';
+  state(busy ? el('state').textContent : muted ? 'Muted' : 'Ready');
+  if (!muted) listen();
+};
+el('form').onsubmit = event => {
+  event.preventDefault();
+  const words = el('text').value.trim();
+  if (!words || busy || (!phone && !begin(false))) return;
+  el('text').value = '';
+  send(words);
+};
+line('Sunny','Welcome! Start a call or type below. If we’ve spoken before, use the same number so I can pick up where we left off.');
+</script>
+</body>
+</html>

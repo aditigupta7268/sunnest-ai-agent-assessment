@@ -101,6 +101,19 @@ def finish(message_id, state):
                      (state, now(), message_id))
 
 
+def existing_phone(phone):
+    """Prefer canonical keys, but keep pre-voice ten-digit records reachable."""
+    if not phone.startswith("+91") or len(phone) != 13:
+        return phone
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT phone FROM leads WHERE phone IN (?, ?, ?, ?) "
+            "ORDER BY (phone=?) DESC, updated_at DESC LIMIT 1",
+            (phone, phone[3:], phone[1:], "0" + phone[3:], phone),
+        ).fetchone()
+        return row["phone"] if row else phone
+
+
 def get_lead(phone):
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM leads WHERE phone = ?", (phone,)).fetchone()

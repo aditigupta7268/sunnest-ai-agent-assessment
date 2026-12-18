@@ -1,8 +1,10 @@
 import logging
+import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from app import agent, db
@@ -20,11 +22,30 @@ async def lifespan(app):
 app = FastAPI(title="SunNest WhatsApp agent", lifespan=lifespan)
 
 
+def normalize_phone(value):
+    """Canonicalize Indian mobile numbers, preserving non-phone provider IDs."""
+    compact = re.sub(r"[\s()-]", "", value)
+    match = re.fullmatch(r"(?:(?:\+?91|0091|0))?([0-9]{10})", compact)
+    return "+91" + match[1] if match else value.strip()
+
+
 class IncomingMessage(BaseModel):
     message_id: str = Field(pattern=r"\S")
-    from_: str = Field(alias="from")
-    text: str
+    from_: str = Field(alias="from", pattern=r"\S")
+    text: str = Field(pattern=r"\S")
     timestamp: str
+
+    def model_post_init(self, __context):
+        self.from_ = normalize_phone(self.from_)
+        if self.message_id.startswith("voice."):
+            if not re.fullmatch(r"\+91[0-9]{10}", self.from_):
+                raise ValueError("Enter a ten-digit Indian phone number")
+
+
+@app.get("/voice", include_in_schema=False)
+def voice():
+    return FileResponse(Path(__file__).with_name("voice.html"), media_type="text/html")
+
 
 
 @app.get("/", include_in_schema=False)
@@ -39,6 +60,7 @@ def health():
 
 @app.post("/webhook/message")
 def webhook(msg: IncomingMessage):
+    msg.from_ = db.existing_phone(msg.from_)
     if not db.claim(msg.message_id, msg.from_):
         return {"reply": None, "lead_status": db.delivery_status(msg.message_id, msg.from_)}
 
@@ -62,4 +84,5 @@ def leads():
 
 @app.get("/leads/{phone}")
 def lead_detail(phone: str):
+    phone = db.existing_phone(normalize_phone(phone))
     return {"lead": db.get_lead(phone), "messages": db.get_history(phone)}
