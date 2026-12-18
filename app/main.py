@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from app import agent, db
@@ -24,6 +25,11 @@ class IncomingMessage(BaseModel):
     from_: str = Field(alias="from")
     text: str
     timestamp: str
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health")

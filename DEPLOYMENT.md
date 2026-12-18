@@ -1,6 +1,11 @@
 # Run and recover SunNest
 
-Verified on 18 December 2026 IST. [Public API](https://jack-mario-june-cache.trycloudflare.com) · [Health](https://jack-mario-june-cache.trycloudflare.com/health) · [Swagger](https://jack-mario-june-cache.trycloudflare.com/docs). Use /health for reachability. The API does not define a home page.
+Verified on 18 December 2026 IST. [Public API](https://jack-mario-june-cache.trycloudflare.com) · [Health](https://jack-mario-june-cache.trycloudflare.com/health) · [Swagger](https://jack-mario-june-cache.trycloudflare.com/docs). The root redirects to Swagger. Use /health for reachability.
+
+## Root redirect release
+The base path alone returned 404. Health, Swagger and the lead list returned 200 before the change. The existing tunnel therefore stayed in place. After restarting both workers with the same persistent sunnest-assessment.db, GET / followed the redirect to /docs with HTTP 200. GET /health, /docs and /leads all returned 200 again. GET /leads/{phone} retained the previous synthetic correction and four messages. A fresh public POST /webhook/message conversation with Groq saved a qualified 3.3 kW lead, listed four free visits and refused a discount. Three replays returned null replies. The list included the new lead and detail returned exactly six messages. The release added no test bookings.
+
+The worker log for this release is .tmp/root.log. A temporary Windows idle-sleep prevention request started at approximately 14:13 IST on 18 December for 26 hours. This leaves the saved power plan unchanged. Keep the machine plugged in with the lid open and network connected, free disk space and check the URL throughout the evaluation window. This request does not survive a restart or override explicit sleep. The tunnel has no uptime guarantee.
 
 ## Windows setup
 From the repository root in PowerShell, with Python 3.11 or 3.12 installed, run

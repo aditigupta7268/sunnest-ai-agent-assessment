@@ -83,6 +83,16 @@ def payload(mid):
     return {"message_id": mid, "from": "+91000", "text": "hello", "timestamp": "2026-12-18T00:00:00Z"}
 
 
+def test_root_redirects_to_swagger():
+    with TestClient(main.app) as client:
+        redirect = client.get("/", follow_redirects=False)
+        assert redirect.status_code == 307
+        assert redirect.headers["location"] == "/docs"
+        docs = client.get("/")
+        assert docs.status_code == 200
+        assert "swagger-ui" in docs.text
+
+
 def test_api(model):
     with TestClient(main.app) as c:
         post = lambda mid: c.post("/webhook/message", json=payload(mid)).json()
