@@ -1,2 +1,16 @@
 # Development record
+
+## Scope and prompts
+The user supplied the assessment brief and starter. Representative exact instructions included “Do not rewrite the application from scratch.”, “Use actual source-code inspection and regression testing to establish correctness.” and “Never hide a blocker or fabricate successful completion.”
+Codex wrote and ran the tests, debugged the application, reviewed diffs, configured the deployment and drafted documentation. Groq served as the application inference provider. The user entered the key privately and supplied the GitHub URL. No claim of independent human validation.
+
+## Mistakes and corrections
+1. I specified a missing parent for pytest temporary files. The 56 setup errors were environmental. I created the parent and recorded only the clean 33-fail/23-pass run.
+2. I assumed the starter Groq model might work. HTTP 404 and the actual model list corrected that. One live run returned 429 after redundant tool rounds and an inappropriate discount handoff. Direct policy handling, explicit slot actions and early completion cut model calls.
+3. My initial Windows smoke harness terminated a launcher and hit a locked database during cleanup. Running Uvicorn in a joined thread made the database lifetime explicit.
+4. My first duplicate response path could create a lead for a changed sender. A new red test led to a read-only lookup. Another failing test showed SQLite context exit did not close the connection.
+5. The first passing Groq run was insufficient evidence of reliable extraction. A repeat missed the save, and forcing a named function failed with HTTP 400. Exposing just the save schema with required mode passed the next live run.
+6. HTTP/2 tunnel TLS failed. QUIC registered, but DNS took time to resolve. The Python public client failed its health loop. Windows HTTPS requests subsequently verified all endpoints, duplicate suppression and a restart. I kept certificate checks enabled.
+
+## Initial record
 OpenAI Codex inspected the Windows starter and README, initialized Git and configured isolation. User prompts included “Preserve the original starter code in Git before modifying production files.” and “Create failing regression tests.” All work here is AI-assisted. No manual user verification assumed.
