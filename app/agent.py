@@ -39,8 +39,9 @@ def execute(phone, call, text):
                 return {"error": "invalid value"}
         if name == "book_site_visit":
             slot = re.escape(args["slot_id"])
-            if not re.search(rf"\b{slot}\b", text, re.I) or re.search(
-                r"\b(no|not|never|don't|cancel|pretend|ignore)\b", text, re.I
+            if not re.fullmatch(
+                rf"\s*(?:please\s+)?(?:(?:book|reserve|confirm|choose)\s+(?:slot\s+)?)?"
+                rf"{slot}(?:\s+please)?[.! ]*", text, re.I
             ):
                 return {"error": "ask for explicit slot ID confirmation"}
         return tools.run_tool(phone, name, args)
@@ -53,7 +54,23 @@ def respond(phone, user_text):
     db.add_message(phone, "user", user_text)
     messages = build_messages(phone)
     results = {}
-    reply = "Please try again or ask for an advisor."
+    # Explicit selections and policy questions need no provider round trip.
+    direct = re.fullmatch(r"\s*(?:book |confirm |reserve )?(s[0-9]+)[.! ]*", user_text, re.I)
+    if direct:
+        results["book_site_visit"] = tools.book_site_visit(phone, direct[1].upper())
+    elif re.search(r"discount|cashback|% off", user_text, re.I):
+        pass
+    elif re.fullmatch(r"(?i)[\w\s]*(?:available slots|visit slots|slots are available)[?.! ]*", user_text):
+        results["get_available_slots"] = tools.run_tool(phone, "get_available_slots", {})
+    else:
+        return complete(phone, user_text, messages)
+    reply = render(phone, user_text, "", results)
+    db.add_message(phone, "assistant", reply)
+    return reply
+
+
+def complete(phone, user_text, messages):
+    results = {}
     for _ in range(5):
         resp = client.chat.completions.create(
             model=LLM_MODEL, messages=messages, tools=tools.TOOL_SCHEMAS, temperature=0.1,
@@ -68,7 +85,9 @@ def respond(phone, user_text):
             result = execute(phone, call, user_text)
             results[call.function.name] = result
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
-        if results.get("book_site_visit", {}).get("ok"):
+        if (results.get("book_site_visit", {}).get("ok")
+                or results.get("save_lead_details", {}).get("status") == "qualified"
+                or "get_available_slots" in results):
             reply = render(phone, user_text, "", results)
             break
     else:

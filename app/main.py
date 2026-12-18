@@ -41,7 +41,8 @@ def webhook(msg: IncomingMessage):
     except Exception as exc:
         log.error("Message failed (%s)", type(exc).__name__)
         db.finish(msg.message_id, "failed")
-        reply = "Sorry, something went wrong, please try again."
+        reply = "I couldn't finish that request. Please send a new message to retry."
+        db.add_message(msg.from_, "assistant", reply)
     else:
         db.finish(msg.message_id, "done")
     lead = db.get_lead(msg.from_)
