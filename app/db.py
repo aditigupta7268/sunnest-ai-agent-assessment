@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from pathlib import Path
 from datetime import datetime, timezone
 
 from app.config import DB_PATH
@@ -15,6 +16,11 @@ def init_db():
     with get_conn() as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS slots (
+                slot_id TEXT PRIMARY KEY,
+                datetime TEXT NOT NULL,
+                booked INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS deliveries (
                 message_id TEXT PRIMARY KEY,
                 phone TEXT NOT NULL,
@@ -42,6 +48,14 @@ def init_db():
             );
             """
         )
+        seed = Path(__file__).resolve().parents[1] / "data" / "slots.json"
+        conn.executemany(
+            "INSERT OR IGNORE INTO slots VALUES (:slot_id, :datetime, :booked)",
+            json.loads(seed.read_text(encoding="utf8")),
+        )
+        # Honor existing starter leads as well as initially blocked slots.
+        conn.execute("UPDATE slots SET booked=1 WHERE booked=0 AND slot_id IN "
+                     "(SELECT visit_slot FROM leads WHERE visit_slot IS NOT NULL)")
 
 
 def now():

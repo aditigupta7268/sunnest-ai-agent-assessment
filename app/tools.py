@@ -1,16 +1,10 @@
-import json
 import re
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from app import db
 from app.config import MIN_BILL, SERVICE_AREA
 
 IST = timezone(timedelta(hours=5, minutes=30))
-SLOTS_FILE = Path(__file__).resolve().parent.parent / "data" / "slots.json"
-
-# Loaded once at startup.
-SLOTS = json.loads(SLOTS_FILE.read_text())
 
 
 def parse_bill(text):
@@ -38,31 +32,38 @@ def estimate_system(monthly_bill):
     }
 
 
+def slot_time(slot):
+    return datetime.strptime(slot["datetime"], "%Y-%m-%d %H:%M").replace(tzinfo=IST)
+
+
 def format_slot(slot):
-    dt = datetime.strptime(slot["datetime"], "%Y-%m-%d %H:%M")
-    local = dt.replace(tzinfo=timezone.utc).astimezone(IST)
-    return local.strftime("%A %d %B, %I:%M %p")
+    return slot_time(slot).strftime("%A %d %B, %I:%M %p IST")
 
 
 def get_available_slots():
-    now = datetime.utcnow()
-    out = []
-    for s in SLOTS:
-        dt = datetime.strptime(s["datetime"], "%Y-%m-%d %H:%M")
-        if not s["booked"] and dt > now:
-            out.append({"slot_id": s["slot_id"], "when": format_slot(s)})
-    return {"slots": out}
+    now = datetime.now(IST)
+    with db.get_conn() as conn:
+        rows = conn.execute("SELECT * FROM slots WHERE booked=0 ORDER BY datetime")
+        return {"slots": [{"slot_id": s["slot_id"], "when": format_slot(s)}
+                          for s in rows if slot_time(s) > now]}
 
 
 def book_site_visit(phone, slot_id):
-    for s in SLOTS:
-        if s["slot_id"] == slot_id:
-            if s["booked"]:
-                return {"ok": False, "reason": "slot already booked"}
-            s["booked"] = True
-            db.update_lead(phone, visit_slot=slot_id, status="booked")
-            return {"ok": True, "slot_id": slot_id, "when": format_slot(s)}
-    return {"ok": False, "reason": "unknown slot"}
+    with db.get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        lead = conn.execute("SELECT * FROM leads WHERE phone=?", (phone,)).fetchone()
+        if not lead or lead["visit_slot"] or evaluate_lead(dict(lead)) != "qualified":
+            return {"ok": False, "reason": "not eligible for a new visit"}
+        slot = conn.execute("SELECT * FROM slots WHERE slot_id=?", (slot_id,)).fetchone()
+        if not slot or slot_time(slot) <= datetime.now(IST):
+            return {"ok": False, "reason": "unknown or expired slot"}
+        if not conn.execute(
+            "UPDATE slots SET booked=1 WHERE slot_id=? AND booked=0", (slot_id,)
+        ).rowcount:
+            return {"ok": False, "reason": "slot already booked"}
+        conn.execute("UPDATE leads SET visit_slot=?, status='booked', updated_at=? WHERE phone=?",
+                     (slot_id, db.now(), phone))
+        return {"ok": True, "slot_id": slot_id, "when": format_slot(slot)}
 
 
 def save_lead_details(phone, name=None, city=None, roof_ownership=None, monthly_bill=None, timeline=None):
@@ -189,6 +190,8 @@ def run_tool(phone, name, args):
     if name == "estimate_system":
         return estimate_system(**args)
     if name == "get_available_slots":
+        if evaluate_lead(db.get_lead(phone)) != "qualified":
+            return {"error": "qualification required"}
         return get_available_slots()
     if name == "book_site_visit":
         return book_site_visit(phone, **args)
