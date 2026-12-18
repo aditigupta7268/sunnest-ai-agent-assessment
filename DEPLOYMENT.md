@@ -40,5 +40,8 @@ docker run --name sunnest --restart unless-stopped --env-file .env -e DB_PATH=/d
 ```
 The two workers must share the same local file. Keep the volume on replacement. Do not run separate replicas with independent SQLite files. Docker Desktop returned HTTP 500 from its engine and free space was critically low. No image build or container run verified.
 
+## Routing release
+Run `.venv\Scripts\python -B -m scripts.check_profiles` for five synthetic real-provider checks in a disposable local database. After deploying the routing update, the public service stored Asha in Vadodara with own roof, Rs 3,000 and three months. A Gujarati correction reduced the bill to Rs 1,200 and changed the status to disqualified. Both retries returned null replies. Four history entries remained and no slot was taken. The assessment database now contains this synthetic lead. Current worker diagnostics are in .tmp/routing.log.
+
 ## Evidence
 Local Uvicorn and live Groq verified a 3000-rupee lead, 3.3 kW estimate, Rs 181,500–214,500 range before subsidy, warranty, discount refusal, S1 and replay suppression. The public Windows HTTPS check used a separate smoke database. Five messages and five duplicate deliveries produced exactly ten history rows. The synthetic customer booked S6 at 5 PM IST. Both workers restarted, the lead still had S6 and replay returned a null reply with booked status. The final release switched to sunnest-assessment.db. Health returned true, docs returned HTTP 200 and the list started empty. No assessment inventory was consumed by that smoke run.

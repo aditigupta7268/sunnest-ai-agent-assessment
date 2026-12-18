@@ -12,5 +12,8 @@ Codex wrote and ran the tests, debugged the application, reviewed diffs, configu
 5. The first passing Groq run was insufficient evidence of reliable extraction. A repeat missed the save, and forcing a named function failed with HTTP 400. Exposing just the save schema with required mode passed the next live run.
 6. HTTP/2 tunnel TLS failed. QUIC registered, but DNS took time to resolve. The Python public client failed its health loop. Windows HTTPS requests subsequently verified all endpoints, duplicate suppression and a restart. I kept certificate checks enabled.
 
+## Follow-up on live Groq omissions
+The user requested “Verify partial details, complete introductions, corrections to existing details, and multilingual inputs.” My first routing rule coupled an English self-introduction with billing or timeline terms. That was too narrow. I modeled the observed missing write with a mocked estimate-only path. This was a reconstruction of the failure mode, not a captured provider transcript. At 2af2ca2 nine new cases failed and two passed. Codex generalized routing by field cues and dialogue context, isolated extraction from FAQ handling and added a real-provider HTTP check. The final 78-test suite passed. Five local live reads and two public live reads confirmed the stored values. Input recognition still depends on cues and the provider. Replies are templated in English.
+
 ## Initial record
 OpenAI Codex inspected the Windows starter and README, initialized Git and configured isolation. User prompts included “Preserve the original starter code in Git before modifying production files.” and “Create failing regression tests.” All work here is AI-assisted. No manual user verification assumed.
