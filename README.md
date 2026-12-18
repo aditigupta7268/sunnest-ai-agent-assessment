@@ -1,5 +1,9 @@
 # SunNest Solar: WhatsApp lead agent (take-home test)
 
+## Submitted browser voice bonus
+
+[Open the voice interface](https://jack-mario-june-cache.trycloudflare.com/voice) or visit `/voice` on the local server. Enter the same synthetic Indian number used for text, choose a language, start the call and allow the microphone. Speech and typed fallback use the original webhook, agent, tools and SQLite file. See [VOICE.md](VOICE.md) for manual audio checks, browser limits and verification evidence. The original assessment follows.
+
 ## The situation
 
 SunNest Solar (a fictional company) installs rooftop solar for homes in Gujarat. A developer who has since left built this WhatsApp agent. It qualifies leads and books free site visits. It is live, and the sales team is unhappy with it.

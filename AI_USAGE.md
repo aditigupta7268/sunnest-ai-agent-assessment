@@ -1,5 +1,9 @@
 # Development record
 
+## Optional browser voice release
+
+The user requested “Route voice transcripts through the existing message-processing pipeline.” Codex implemented native recognition and playback, identity normalization, the typed fallback and cross-channel tests. Groq remains the same application provider. The first browser check remained on Connecting, so Codex added a microphone timeout and fallback. The first simulated browser harness also omitted the phone field. Initializing its mock inputs fixed that fixture error. The final 88 Python tests and three Node simulations passed. Public browser testing confirmed shared history and the Speaking UI state. Actual recognition and audible playback were not verified. See [VOICE.md](VOICE.md).
+
 ## Scope and prompts
 The user supplied the assessment brief and starter. Representative exact instructions included “Do not rewrite the application from scratch.”, “Use actual source-code inspection and regression testing to establish correctness.” and “Never hide a blocker or fabricate successful completion.”
 Codex wrote and ran the tests, debugged the application, reviewed diffs, configured the deployment and drafted documentation. Groq served as the application inference provider. The user entered the key privately and supplied the GitHub URL. No claim of independent human validation.

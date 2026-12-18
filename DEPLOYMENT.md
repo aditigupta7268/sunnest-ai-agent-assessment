@@ -1,5 +1,9 @@
 # Run and recover SunNest
 
+## Voice release
+
+[Voice interface](https://jack-mario-june-cache.trycloudflare.com/voice) shares the running API and sunnest-assessment.db. The existing worker command serves app/voice.html directly. No new service or credential is needed. Keep HTTPS and browser microphone permissions enabled. The worker log for this release is .tmp/voice.log. The public voice page and cross-channel typed fallback were verified on 18 December 2026. See [VOICE.md](VOICE.md) for the physical microphone and speaker checklist. The temporary hostname and availability limitations below still apply.
+
 Verified on 18 December 2026 IST. [Public API](https://jack-mario-june-cache.trycloudflare.com) · [Health](https://jack-mario-june-cache.trycloudflare.com/health) · [Swagger](https://jack-mario-june-cache.trycloudflare.com/docs). The root redirects to Swagger. Use /health for reachability.
 
 ## Root redirect release
