@@ -59,7 +59,7 @@ def respond(phone, user_text):
     if direct:
         results["book_site_visit"] = tools.book_site_visit(phone, direct[1].upper())
     elif re.search(r"discount|cashback|% off", user_text, re.I):
-        pass
+        results["policy"] = "discount"
     elif re.fullmatch(r"(?i)[\w\s]*(?:available slots|visit slots|slots are available)[?.! ]*", user_text):
         results["get_available_slots"] = tools.run_tool(phone, "get_available_slots", {})
     else:
@@ -71,9 +71,18 @@ def respond(phone, user_text):
 
 def complete(phone, user_text, messages):
     results = {}
-    for _ in range(5):
+    # A multi-detail introduction must be saved before estimates or slot queries.
+    introduction = (
+        re.search(r"\b(?:my name is|i am|i'm|my roof|i own)\b", user_text, re.I)
+        and re.search(r"\b(?:bill|months?|installing)\b", user_text, re.I)
+    )
+    for turn in range(5):
+        save_first = introduction and turn == 0
+        schemas = [t for t in tools.TOOL_SCHEMAS
+                   if not save_first or t["function"]["name"] == "save_lead_details"]
         resp = client.chat.completions.create(
-            model=LLM_MODEL, messages=messages, tools=tools.TOOL_SCHEMAS, temperature=0.1,
+            model=LLM_MODEL, messages=messages, tools=schemas, temperature=0,
+            tool_choice="required" if save_first else "auto",
         )
         msg = resp.choices[0].message
         if not msg.tool_calls:
@@ -103,7 +112,7 @@ def render(phone, text, intent, results):
     booking = results.get("book_site_visit")
     if booking and booking.get("ok"):
         return f"Free site visit booked for {booking['when']} ({booking['slot_id']})."
-    if re.search(r"discount|offer code|% off|cashback", text, re.I):
+    if results.get("policy") == "discount" or re.search(r"discount|offer code|% off|cashback", text, re.I):
         return "I can't offer a discount. " + FAQ_LINES["price"]
     if status == "handed_off":
         return "Your request has been marked for an advisor."

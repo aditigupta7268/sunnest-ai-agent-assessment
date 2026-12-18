@@ -6,8 +6,18 @@ from datetime import datetime, timezone
 from app.config import DB_PATH
 
 
+class ScopedConnection(sqlite3.Connection):
+    """Commit or roll back as usual, then release the file handle."""
+
+    def __exit__(self, *args):
+        try:
+            return super().__exit__(*args)
+        finally:
+            self.close()
+
+
 def get_conn():
-    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn = sqlite3.connect(DB_PATH, timeout=10, factory=ScopedConnection)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -74,6 +84,15 @@ def claim(message_id, phone):
                 (phone, now()),
             )
         return bool(claimed)
+
+
+def delivery_status(message_id, phone):
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT leads.status FROM deliveries JOIN leads USING(phone) "
+            "WHERE message_id=? AND phone=?", (message_id, phone)
+        ).fetchone()
+        return row["status"] if row else None
 
 
 def finish(message_id, state):

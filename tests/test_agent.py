@@ -24,6 +24,17 @@ def model(monkeypatch):
     return mock
 
 
+def test_intro_routes_to_save(model):
+    values = dict(name="Jia", city="Rajkot", roof_ownership="own", monthly_bill="2.5k",
+                  timeline="4 months")
+    model.return_value = response(call(1, "save_lead_details", json.dumps(values)))
+    agent.respond("a", "I am Jia in Rajkot, own my roof, bill 2.5k, install in 4 months")
+    assert model.call_args.kwargs["tool_choice"] == "required"
+    assert [t["function"]["name"] for t in model.call_args.kwargs["tools"]] == ["save_lead_details"]
+    assert model.call_count == 1
+    assert db.get_lead("a")["status"] == "qualified"
+
+
 def test_batch(model):
     model.side_effect = [response(call(1, "save_lead_details", '{"name":"Ria"}'),
                                   call(2, "estimate_system", '{"monthly_bill":"3k"}')),

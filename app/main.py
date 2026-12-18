@@ -34,7 +34,7 @@ def health():
 @app.post("/webhook/message")
 def webhook(msg: IncomingMessage):
     if not db.claim(msg.message_id, msg.from_):
-        return {"reply": None, "lead_status": db.get_lead(msg.from_)["status"]}
+        return {"reply": None, "lead_status": db.delivery_status(msg.message_id, msg.from_)}
 
     try:
         reply = agent.respond(msg.from_, msg.text)

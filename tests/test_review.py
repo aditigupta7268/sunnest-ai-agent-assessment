@@ -45,6 +45,34 @@ def test_amounts(amount, expected):
     assert tools.parse_bill(amount) == expected
 
 
+def test_replay_cannot_create_another_lead():
+    main.webhook(message("same-id", "discount"))
+    replay = message("same-id", "Book S1").model_copy(update={"from_": "other"})
+    assert main.webhook(replay)["reply"] is None
+    assert [lead["phone"] for lead in db.all_leads()] == ["test"]
+
+
+def test_connection_scope():
+    import sqlite3
+    with db.get_conn() as conn:
+        assert conn.execute("SELECT 1").fetchone()[0] == 1
+    with pytest.raises(sqlite3.ProgrammingError):
+        conn.execute("SELECT 1")
+
+
+def test_rollback_on_lead_failure():
+    import sqlite3
+    tools.save_lead_details("test", city="Surat", monthly_bill=3000,
+                            roof_ownership="own", timeline="3 months")
+    with db.get_conn() as conn:
+        conn.execute("""CREATE TRIGGER reject BEFORE UPDATE ON leads
+                        BEGIN SELECT RAISE(ABORT, 'test failure'); END""")
+    with pytest.raises(sqlite3.IntegrityError):
+        tools.book_site_visit("test", "S1")
+    assert db.get_lead("test")["visit_slot"] is None
+    assert "S1" in [s["slot_id"] for s in tools.get_available_slots()["slots"]]
+
+
 def test_workers():
     # Fresh interpreters share only the SQLite path, never the Python module state.
     script = """
