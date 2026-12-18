@@ -15,6 +15,12 @@ def init_db():
     with get_conn() as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS deliveries (
+                message_id TEXT PRIMARY KEY,
+                phone TEXT NOT NULL,
+                state TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS leads (
                 phone TEXT PRIMARY KEY,
                 name TEXT,
@@ -42,12 +48,32 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def claim(message_id, phone):
+    with get_conn() as conn:
+        claimed = conn.execute(
+            "INSERT INTO deliveries VALUES (?, ?, 'processing', ?) "
+            "ON CONFLICT(message_id) DO NOTHING", (message_id, phone, now())
+        ).rowcount
+        if claimed:
+            conn.execute(
+                "INSERT INTO leads(phone, updated_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                (phone, now()),
+            )
+        return bool(claimed)
+
+
+def finish(message_id, state):
+    with get_conn() as conn:
+        conn.execute("UPDATE deliveries SET state=?, updated_at=? WHERE message_id=?",
+                     (state, now(), message_id))
+
+
 def get_lead(phone):
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM leads WHERE phone = ?", (phone,)).fetchone()
         if row is None:
             conn.execute(
-                "INSERT INTO leads (phone, status, updated_at) VALUES (?, 'new', ?)",
+                "INSERT OR IGNORE INTO leads (phone, status, updated_at) VALUES (?, 'new', ?)",
                 (phone, now()),
             )
             row = conn.execute("SELECT * FROM leads WHERE phone = ?", (phone,)).fetchone()
