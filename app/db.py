@@ -94,13 +94,21 @@ def get_lead(phone):
         return dict(row)
 
 
-def update_lead(phone, **fields):
-    if not fields:
-        return
-    fields["updated_at"] = now()
-    cols = ", ".join(f"{k} = ?" for k in fields)
+def update_lead(phone, *, evaluate=None, **fields):
+    allowed = {"name", "city", "roof_ownership", "monthly_bill", "timeline", "system_kw", "status"}
+    if fields.keys() - allowed:
+        raise ValueError("invalid lead fields")
     with get_conn() as conn:
+        conn.execute("INSERT OR IGNORE INTO leads(phone, updated_at) VALUES (?, ?)", (phone, now()))
+        lead = dict(conn.execute("SELECT * FROM leads WHERE phone=?", (phone,)).fetchone())
+        if evaluate:
+            fields["status"] = evaluate(lead | fields)
+        elif lead["visit_slot"]:
+            fields["status"] = "booked"
+        fields["updated_at"] = now()
+        cols = ", ".join(f"{k} = ?" for k in fields)
         conn.execute(f"UPDATE leads SET {cols} WHERE phone = ?", (*fields.values(), phone))
+        return lead | fields
 
 
 def all_leads():
