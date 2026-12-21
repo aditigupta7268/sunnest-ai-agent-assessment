@@ -1,6 +1,10 @@
 # Render deployment
 
-The prior laptop-hosted deployment is retired. No replacement URL has been verified yet. Do not submit an old link.
+[Public base](https://sunnest-solar-agent-7nkv.onrender.com/) · [Swagger](https://sunnest-solar-agent-7nkv.onrender.com/docs) · [Health](https://sunnest-solar-agent-7nkv.onrender.com/health) · [Voice](https://sunnest-solar-agent-7nkv.onrender.com/voice)
+
+Verified 21 December 2026 with the laptop server stopped. Render reports the free Singapore PostgreSQL database expires **20 January 2027 at 11:13 IST**. The web service hostname does not depend on the laptop. Availability depends on the service, database, free quotas and Groq. No continuous 24-hour observation is claimed.
+
+The deployment started with clean assessment data. The prior local file contained three synthetic profiles and no customer bookings and was retained locally. Public smoke testing created a synthetic booking for S3 and ten messages from five turns. Each duplicate returned a null reply. The approved FAQ, price calculation, voice-prefixed slot request and discount refusal passed. No public database access is required.
 
 ## Free assessment configuration
 

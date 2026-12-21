@@ -1,5 +1,7 @@
 # SunNest browser voice channel
 
+[Open the Render voice page](https://sunnest-solar-agent-7nkv.onrender.com/voice) or [view the API](https://sunnest-solar-agent-7nkv.onrender.com/docs). Both channels share Render Postgres. The public page and a voice-prefixed webhook turn were checked on 21 December 2026. Actual microphone, recognition and speaker performance still require the device check below.
+
 Open `/voice` on the same HTTPS host as `/docs`. No separate telephony account or voice credential is required. See [deployment status](DEPLOYMENT.md).
 
 ## Try it

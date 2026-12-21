@@ -2,6 +2,10 @@
 
 ## Submitted browser voice bonus
 
+[Render service](https://sunnest-solar-agent-7nkv.onrender.com/) • [Voice call](https://sunnest-solar-agent-7nkv.onrender.com/voice) • [Swagger](https://sunnest-solar-agent-7nkv.onrender.com/docs) • [Health](https://sunnest-solar-agent-7nkv.onrender.com/health)
+
+The hosted app uses Render Postgres. The free web instance can take a minute to wake. Use synthetic details only. See [deployment and database expiry](DEPLOYMENT.md).
+
 Visit `/voice` on the deployed HTTPS service or localhost. Enter the same synthetic Indian number used for text, choose a language and allow microphone access. Both channels share one webhook, agent and database. See [VOICE.md](VOICE.md) and [Render deployment](DEPLOYMENT.md).
 
 ## The situation
