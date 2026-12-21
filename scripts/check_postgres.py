@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import pgserver
 
 from app import db, tools
+from scripts.import_sqlite import transfer
 
 
 class Clock(datetime):
@@ -30,8 +31,22 @@ def main():
         path.mkdir()
         server = pgserver.get_server(path)
         try:
+            db.DATABASE_URL = ""
+            source = Path(tmp) / "source.db"
+            db.DB_PATH = str(source)
+            db.init_db()
+            tools.save_lead_details("legacy", city="Surat", monthly_bill="3k",
+                                    roof_ownership="own", timeline="4 months")
+            assert tools.book_site_visit("legacy", "S3")["ok"]
+            assert db.claim("old", "legacy")
+            db.add_message("legacy", "user", "before")
             db.DATABASE_URL = server.get_uri()
             db.init_db()
+            transfer(source)
+            assert db.get_lead("legacy")["visit_slot"] == "S3"
+            assert not db.claim("old", "legacy")
+            db.add_message("legacy", "assistant", "after")
+            assert [m["content"] for m in db.get_history("legacy")] == ["before", "after"]
             with ThreadPoolExecutor(2) as pool:
                 results = list(pool.map(race, ["a", "b"]))
             assert [sum(group) for group in zip(*results)] == [1, 1]
