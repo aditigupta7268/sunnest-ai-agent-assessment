@@ -26,4 +26,7 @@ The user reported a 404 and asked Codex to test /health, /docs and /leads before
 OpenAI Codex inspected the Windows starter and README, initialized Git and configured isolation. User prompts included “Preserve the original starter code in Git before modifying production files.” and “Create failing regression tests.” All work here is AI-assisted. No manual user verification assumed.
 
 ## Render migration
-Codex retired the local hosting setup, added a Docker Blueprint and implemented a PostgreSQL backend with SQLite retained locally. Tests used an isolated PostgreSQL server and synthetic imports. No Render hostname or cloud restart is claimed until verified.
+Codex retired the local hosting setup, added a Docker Blueprint and implemented a PostgreSQL backend with SQLite retained locally. Tests used an isolated PostgreSQL server and synthetic imports. Codex deployed the free Render Blueprint and verified the public API after instance replacement. The old local server and tunnel were off.
+
+## Render persistence evidence, 21 December 2026
+[Live service](https://sunnest-solar-agent-7nkv.onrender.com/) and [voice](https://sunnest-solar-agent-7nkv.onrender.com/voice) use private Render Postgres. Release 8bf7a1e booked S3 for a synthetic lead. Render marked its replacement e9e8863 live and the old instance deactivated. GET /leads/{phone} returned the same booked status, S3 and ten messages. Replaying the original booking ID returned a null reply and the history remained at ten. The old local port had no listener and no tunnel process was running. Direct external SQL access was blocked by design. The free database expires on 20 January 2027.
