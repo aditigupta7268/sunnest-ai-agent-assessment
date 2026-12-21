@@ -148,9 +148,9 @@ Mocks cannot reveal provider incompatibilities. Use mocks for exact batches and 
 **Example?** Named selection returned 400. Required mode with one schema worked.
 
 ### 30. HTTPS
-A loopback service is unreachable remotely. Cloudflare forwards the public hostname to port 18761. Verify externally via the HTTPS hostname.
+Render can route HTTPS traffic to the container port. Verify the public hostname and health endpoint after deployment.
 
-**Why not managed hosting?** A tunnel fits the assessment but depends on laptop uptime.
+**What survives restarts?** The database lives outside the application container. Free service cold starts and database expiry still matter.
 
 ### 31. Durable storage
 Ephemeral containers can lose appointments. Reuse a named volume or durable host file.

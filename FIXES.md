@@ -51,3 +51,6 @@ In 38ef002, app/main.py registered /health and the assessment routes but no GET 
 
 ## Validation
 79 passed, 0 failed, 0 skipped with two dependency warnings (Starlette/AnyIO portal and Pydantic alias metadata). No coverage percentage measured. Original tests, data and README are unchanged. Unit cases cover arithmetic and eligibility. Integration cases use temporary SQLite, a fixed clock, TestClient, mock provider responses, threads and processes. Real checks ran separately via `python -m scripts.smoke`, `python -m scripts.check_profiles` and public HTTPS. See [deployment](DEPLOYMENT.md) and [AI log](AI_USAGE.md).
+
+## Render storage migration
+Local file storage would lose writes on an ephemeral web instance. The Docker build now copies only application and seed files. DATABASE_URL selects PostgreSQL, with a locked lead row and a conditional slot update in one transaction. The Render environment requires both storage and inference credentials. Local validation passed 88 Python cases, three browser simulations and a separate PostgreSQL import and concurrency check. Cloud verification remains pending.

@@ -1,6 +1,6 @@
 # SunNest browser voice channel
 
-[Start a browser call](https://jack-mario-june-cache.trycloudflare.com/voice) on the same HTTPS host as [Swagger](https://jack-mario-june-cache.trycloudflare.com/docs). No telephone number is dialed. No additional API key, telephony subscription or speech package is required.
+Open `/voice` on the same HTTPS host as `/docs`. No separate telephony account or voice credential is required. See [deployment status](DEPLOYMENT.md).
 
 ## Try it
 
@@ -16,13 +16,13 @@ To run locally, follow [the project setup](README.md), run `python -m uvicorn ap
 
 FastAPI serves app/voice.html. Browser SpeechRecognition or webkitSpeechRecognition converts speech to text. The page shows interim text but sends only final results. Each turn posts a voice-prefixed random UUID, phone, text and UTC timestamp to POST /webhook/message. Typed fallback uses the same path. The client converts a spoken selection such as “Book S one” to S1. Only the backend can validate and reserve that ID.
 
-Both channels normalize Indian mobile numbers to +91 plus ten digits and reuse existing unprefixed records where possible. Previously duplicated records are not automatically merged. The existing SQLite delivery claim runs before agent.respond. Both channels share Groq configuration, the profile, prior messages, tools, eligibility, price calculations, approved FAQ, discount policy and transactional reservations. Handoff records advisor status only. No external call is placed.
+Both channels normalize Indian mobile numbers to +91 plus ten digits and reuse existing unprefixed records where possible. Previously duplicated records are not automatically merged. The shared database delivery claim runs before agent.respond. Both channels share Groq configuration, the profile, prior messages, tools, eligibility, price calculations, approved FAQ, discount policy and transactional reservations. Handoff records advisor status only. No external call is placed.
 
 The transcript shows this call. The model receives the persisted profile and recent shared history. Full user and assistant turns remain available from GET /leads/{phone}. Ending a call stops recognition and playback and ignores late responses. It cannot undo a request already received by the server.
 
 Speech synthesis reads the validated reply. Recognition stops before processing and resumes after playback with a short delay. Muting disables input only. Stalled recognition falls back after 15 seconds. Speech services vary by browser, device, locale and network. A browser may send audio to its own speech provider. SunNest receives text and does not store recordings. Spoken number formats, mixed languages and names may require typed correction. Replies are English.
 
-## Verification on 18 December 2026
+## Historical verification before the Render migration
 
 - `python -m pytest -q` passed 88 cases including all 79 prior cases and nine new voice cases. These cover the page, shared model and profile, both directions, legacy numbers, duplicate retries, contested visits, reinitialization, invalid inputs and provider timeout.
 - `node --test tests/voice_browser.test.cjs` passed three simulations with Node 22 and no additional packages. Mock speech events exercise turn IDs, duplicate callbacks, recognition suspension, playback completion, stale callbacks, denied access, timeout and mute. They do not validate hardware.

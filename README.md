@@ -2,7 +2,7 @@
 
 ## Submitted browser voice bonus
 
-[Open the voice interface](https://jack-mario-june-cache.trycloudflare.com/voice) or visit `/voice` on the local server. Enter the same synthetic Indian number used for text, choose a language, start the call and allow the microphone. Speech and typed fallback use the original webhook, agent, tools and SQLite file. See [VOICE.md](VOICE.md) for manual audio checks, browser limits and verification evidence. The original assessment follows.
+Visit `/voice` on the deployed HTTPS service or localhost. Enter the same synthetic Indian number used for text, choose a language and allow microphone access. Both channels share one webhook, agent and database. See [VOICE.md](VOICE.md) and [Render deployment](DEPLOYMENT.md).
 
 ## The situation
 
@@ -70,7 +70,7 @@ If you find problems that are not in the reports, fix them too and say how you f
 
 ### Part 2: Deploy (required)
 
-Deploy the service to a public HTTPS URL. Render, Railway, Fly.io, a small cloud instance, or a tunnel from your own machine (ngrok, Cloudflare Tunnel) are all fine. Keep it running for 24 hours after you submit. We will run our own tests against it.
+Deploy the service to a public HTTPS URL. Keep it running for 24 hours after submission.
 
 ### Bonus: Voice channel (optional, only if you have time left)
 
