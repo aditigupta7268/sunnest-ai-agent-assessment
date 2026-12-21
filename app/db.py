@@ -3,7 +3,24 @@ import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
 
-from app.config import DB_PATH
+from app.config import DATABASE_URL, DB_PATH
+
+
+def postgres_connection():
+    import psycopg
+    from psycopg.rows import dict_row
+
+    class PostgresConnection(psycopg.Connection):
+        def execute(self, query, params=None, **options):
+            # Internal SQL uses SQLite-style positional placeholders throughout.
+            return super().execute(query.replace("?", "%s"), params, **options)
+
+    try:
+        return PostgresConnection.connect(
+            DATABASE_URL, row_factory=dict_row, connect_timeout=10, prepare_threshold=None
+        )
+    except psycopg.Error:
+        raise RuntimeError("PostgreSQL connection failed") from None
 
 
 class ScopedConnection(sqlite3.Connection):
@@ -17,15 +34,24 @@ class ScopedConnection(sqlite3.Connection):
 
 
 def get_conn():
+    if DATABASE_URL:
+        return postgres_connection()
     conn = sqlite3.connect(DB_PATH, timeout=10, factory=ScopedConnection)
     conn.row_factory = sqlite3.Row
     return conn
 
 
+def locked_lead(conn, phone):
+    suffix = " FOR UPDATE" if DATABASE_URL else ""
+    return conn.execute("SELECT * FROM leads WHERE phone=?" + suffix, (phone,)).fetchone()
+
+
 def init_db():
     with get_conn() as conn:
-        conn.executescript(
-            """
+        if DATABASE_URL:
+            conn.execute("SELECT pg_advisory_xact_lock(63184021)")
+        identity = "BIGSERIAL PRIMARY KEY" if DATABASE_URL else "INTEGER PRIMARY KEY AUTOINCREMENT"
+        schema = f"""
             CREATE TABLE IF NOT EXISTS slots (
                 slot_id TEXT PRIMARY KEY,
                 datetime TEXT NOT NULL,
@@ -42,27 +68,30 @@ def init_db():
                 name TEXT,
                 city TEXT,
                 roof_ownership TEXT,
-                monthly_bill INTEGER,
+                monthly_bill BIGINT,
                 timeline TEXT,
-                system_kw REAL,
+                system_kw DOUBLE PRECISION,
                 status TEXT DEFAULT 'new',
                 visit_slot TEXT,
                 updated_at TEXT
             );
             CREATE TABLE IF NOT EXISTS messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {identity},
                 phone TEXT,
                 role TEXT,
                 content TEXT,
                 created_at TEXT
             );
             """
-        )
+        for statement in schema.split(";"):
+            if statement.strip():
+                conn.execute(statement)
         seed = Path(__file__).resolve().parents[1] / "data" / "slots.json"
-        conn.executemany(
-            "INSERT OR IGNORE INTO slots VALUES (:slot_id, :datetime, :booked)",
-            json.loads(seed.read_text(encoding="utf8")),
-        )
+        for slot in json.loads(seed.read_text(encoding="utf8")):
+            conn.execute(
+                "INSERT INTO slots VALUES (?, ?, ?) ON CONFLICT(slot_id) DO NOTHING",
+                (slot["slot_id"], slot["datetime"], int(slot["booked"])),
+            )
         # Honor existing starter leads as well as initially blocked slots.
         conn.execute("UPDATE slots SET booked=1 WHERE booked=0 AND slot_id IN "
                      "(SELECT visit_slot FROM leads WHERE visit_slot IS NOT NULL)")
@@ -119,7 +148,7 @@ def get_lead(phone):
         row = conn.execute("SELECT * FROM leads WHERE phone = ?", (phone,)).fetchone()
         if row is None:
             conn.execute(
-                "INSERT OR IGNORE INTO leads (phone, status, updated_at) VALUES (?, 'new', ?)",
+                "INSERT INTO leads (phone, status, updated_at) VALUES (?, 'new', ?) ON CONFLICT DO NOTHING",
                 (phone, now()),
             )
             row = conn.execute("SELECT * FROM leads WHERE phone = ?", (phone,)).fetchone()
@@ -131,8 +160,8 @@ def update_lead(phone, *, evaluate=None, **fields):
     if fields.keys() - allowed:
         raise ValueError("invalid lead fields")
     with get_conn() as conn:
-        conn.execute("INSERT OR IGNORE INTO leads(phone, updated_at) VALUES (?, ?)", (phone, now()))
-        lead = dict(conn.execute("SELECT * FROM leads WHERE phone=?", (phone,)).fetchone())
+        conn.execute("INSERT INTO leads(phone, updated_at) VALUES (?, ?) ON CONFLICT DO NOTHING", (phone, now()))
+        lead = dict(locked_lead(conn, phone))
         if evaluate:
             fields["status"] = evaluate(lead | fields)
         elif lead["visit_slot"]:
@@ -160,6 +189,6 @@ def get_history(phone, limit=None):
     with get_conn() as conn:
         rows = conn.execute(
             "SELECT role, content FROM messages WHERE phone=? ORDER BY id DESC LIMIT ?",
-            (phone, -1 if limit is None else limit),
+            (phone, 9223372036854775807 if limit is None else limit),
         ).fetchall()
         return [dict(r) for r in reversed(rows)]

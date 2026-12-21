@@ -54,6 +54,7 @@ def verify(base):
 
 def run_local(check):
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
+        db.DATABASE_URL = ""
         db.DB_PATH = str(Path(tmp) / "smoke.db")
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]

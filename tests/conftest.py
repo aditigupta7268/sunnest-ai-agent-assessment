@@ -15,6 +15,9 @@ class Clock(datetime):
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.setattr(db, "DATABASE_URL", "")
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setattr(tools, "datetime", Clock)
     if hasattr(tools, "SLOTS"):

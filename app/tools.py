@@ -64,8 +64,9 @@ def get_available_slots():
 
 def book_site_visit(phone, slot_id):
     with db.get_conn() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        lead = conn.execute("SELECT * FROM leads WHERE phone=?", (phone,)).fetchone()
+        if not db.DATABASE_URL:
+            conn.execute("BEGIN IMMEDIATE")
+        lead = db.locked_lead(conn, phone)
         if not lead or lead["visit_slot"] or evaluate_lead(dict(lead)) != "qualified":
             return {"ok": False, "reason": "not eligible for a new visit"}
         slot = conn.execute("SELECT * FROM slots WHERE slot_id=?", (slot_id,)).fetchone()
